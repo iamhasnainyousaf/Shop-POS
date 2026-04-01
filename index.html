@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Fast Dashboard Pro</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #f8f9fa;
+            --primary: #0984e3;
+            --success: #00b894;
+            --warning: #d63031;
+            --dark: #2d3436;
+        }
+
+        /* 🚀 Performance Optimization: Layer Promotion */
+        * { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg);
+            margin: 0; padding: 12px;
+            color: var(--dark);
+            /* Smooth scrolling fix */
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .header {
+            background: var(--dark);
+            color: white;
+            padding: 20px 15px;
+            border-radius: 12px;
+            text-align: center;
+            margin-bottom: 20px;
+            will-change: transform; /* Boosts performance */
+        }
+
+        .section-title {
+            font-size: 13px; font-weight: 700; color: #636e72;
+            text-transform: uppercase; margin: 20px 0 10px 5px;
+            display: flex; justify-content: space-between;
+        }
+
+        /* ⚡ Simplified Grid: No Glassmorphism for better FPS */
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 12px 8px;
+            border-radius: 10px;
+            border: 1px solid #edf2f7;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+            text-align: center;
+        }
+
+        .stat-card h3 { margin: 0; font-size: 10px; color: #95a5a6; }
+        .stat-card .value { font-size: 15px; font-weight: 700; margin-top: 4px; display: block; }
+
+        /* Specific Colors (Solid Borders instead of complex effects) */
+        .sales { border-top: 3px solid var(--primary); }
+        .cost { border-top: 3px solid var(--warning); }
+        .profit { border-top: 3px solid var(--success); background: #f0fff4; }
+        
+        .sales .value { color: var(--primary); }
+        .cost .value { color: var(--warning); }
+        .profit .value { color: var(--success); }
+
+        /* 📊 Table Optimization */
+        .log-card {
+            background: white;
+            border-radius: 12px;
+            margin-top: 15px;
+            padding: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+        }
+
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { text-align: left; padding: 10px; color: #7f8c8d; border-bottom: 1px solid #f1f1f1; font-size: 11px; }
+        td { padding: 12px 10px; border-bottom: 1px solid #f9f9f9; }
+
+        .p-name { font-weight: 600; display: block; color: #2d3436; }
+        .p-qty { font-size: 11px; color: #95a5a6; font-weight: bold; }
+
+        /* Remove animations that cause lag on low-end phones */
+        .skeleton { background: #eee; height: 18px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2 style="margin:0;">Analytics Dashboard</h2>
+    <div id="displayDate" style="font-size: 12px; opacity: 0.8; margin-top: 5px;">Loading...</div>
+</div>
+
+<div class="section-title">Today <span>Live</span></div>
+<div class="stats-grid">
+    <div class="stat-card sales"><h3>Sales</h3><span class="value" id="d-sales">0</span></div>
+    <div class="stat-card cost"><h3>Cost</h3><span class="value" id="d-cost">0</span></div>
+    <div class="stat-card profit"><h3>Profit</h3><span class="value" id="d-profit">0</span></div>
+</div>
+
+<div class="section-title">Monthly <span>Stats</span></div>
+<div class="stats-grid">
+    <div class="stat-card sales"><h3>Sales</h3><span class="value" id="m-sales">0</span></div>
+    <div class="stat-card cost"><h3>Cost</h3><span class="value" id="m-cost">0</span></div>
+    <div class="stat-card profit"><h3>Profit</h3><span class="value" id="m-profit">0</span></div>
+</div>
+
+<div class="section-title">Lifetime <span>Report</span></div>
+<div class="stats-grid">
+    <div class="stat-card sales"><h3>Sales</h3><span class="value" id="l-sales">0</span></div>
+    <div class="stat-card cost"><h3>Cost</h3><span class="value" id="l-cost">0</span></div>
+    <div class="stat-card profit"><h3>Profit</h3><span class="value" id="l-profit">0</span></div>
+</div>
+
+<div class="log-card">
+    <h3 style="font-size: 14px; margin: 5px 10px 15px;">Top Products</h3>
+    <div style="overflow-x:auto;">
+        <table>
+            <thead>
+                <tr>
+                    <th>Item</th>
+                    <th>Sold</th>
+                    <th>Earned</th>
+                    <th>Profit</th>
+                </tr>
+            </thead>
+            <tbody id="logTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAbdQcBsj5-DWyo7VZhUCtDbnT6CeJAt90",
+  authDomain: "shop-pos-59971.firebaseapp.com",
+  databaseURL: "https://shop-pos-59971-default-rtdb.firebaseio.com",
+  projectId: "shop-pos-59971",
+  storageBucket: "shop-pos-59971.firebasestorage.app",
+  messagingSenderId: "624757293899",
+  appId: "1:624757293899:web:a4e633cfe629eb0ac6dece"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+
+const now = new Date();
+const dateStr = now.toISOString().split('T')[0];
+const monthStr = dateStr.substring(0, 7);
+document.getElementById('displayDate').innerText = now.toDateString();
+
+onValue(ref(db, 'Stats'), (snap) => {
+    const d = snap.val() || {};
+    const set = (val, id) => document.getElementById(id).innerText = (val || 0).toLocaleString();
+    
+    // Daily
+    const day = (d.Daily && d.Daily[dateStr]) ? d.Daily[dateStr] : {};
+    set(day.Total_Sales, 'd-sales'); set(day.Total_Cost, 'd-cost'); set(day.Total_Profit, 'd-profit');
+    
+    // Monthly
+    const mon = (d.Monthly && d.Monthly[monthStr]) ? d.Monthly[monthStr] : {};
+    set(mon.Total_Sales, 'm-sales'); set(mon.Total_Cost, 'm-cost'); set(mon.Total_Profit, 'm-profit');
+    
+    // Lifetime
+    const lt = d.Lifetime || {};
+    set(lt.Total_Sales, 'l-sales'); set(lt.Total_Cost, 'l-cost'); set(lt.Total_Profit, 'l-profit');
+});
+
+onValue(ref(db, 'Sales_Log'), (snap) => {
+    const items = snap.val();
+    const table = document.getElementById('logTable');
+    table.innerHTML = "";
+    if(!items) return;
+
+    Object.keys(items).forEach(key => {
+        const i = items[key];
+        table.innerHTML += `
+            <tr>
+                <td><span class="p-name">${i.Name}</span></td>
+                <td><span class="p-qty">${i.Qty_Sold}</span></td>
+                <td><b>${i.Total_Earned.toLocaleString()}</b></td>
+                <td style="color:var(--success)"><b>${i.Total_Profit.toLocaleString()}</b></td>
+            </tr>
+        `;
+    });
+});
+</script>
+</body>
+</html>
